@@ -1,0 +1,50 @@
+// api/auth.js
+
+import fetch from 'node-fetch';
+
+export default async (req, res) => {
+  // 1. Revisa si la petición tiene el código de autorización
+  const { code } = req.query;
+
+  if (!code) {
+    return res.status(400).send('No se encontró el código de autorización.');
+  }
+
+  // 2. Prepara los datos para la petición a Instagram
+  const data = new URLSearchParams();
+  data.append('client_id', process.env.INSTAGRAM_APP_ID);
+  data.append('client_secret', process.env.INSTAGRAM_APP_SECRET);
+  data.append('grant_type', 'authorization_code');
+  data.append('redirect_uri', process.env.INSTAGRAM_REDIRECT_URI);
+  data.append('code', code);
+
+  try {
+    // 3. Intercambia el código por el token de acceso
+    const tokenResponse = await fetch('https://api.instagram.com/oauth/access_token', {
+      method: 'POST',
+      body: data,
+    });
+
+    const tokenData = await tokenResponse.json();
+
+    // 4. Envía la respuesta al usuario con los datos y el token
+    if (tokenData.access_token) {
+      res.status(200).json({
+        message: '¡Autorización exitosa!',
+        accessToken: tokenData.access_token,
+        userId: tokenData.user_id
+      });
+    } else {
+      // Si hubo un error en la respuesta de Instagram
+      res.status(400).json({
+        error: tokenData.error_message || 'Error al obtener el token.'
+      });
+    }
+
+  } catch (error) {
+    res.status(500).json({
+      message: 'Error en el servidor.',
+      error: error.message
+    });
+  }
+};
